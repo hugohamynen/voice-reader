@@ -73,6 +73,15 @@
 
   /* Grain */
   --kr-grain-opacity: 0.06;
+
+  /* Mini-map — raised contrast so the article shape reads without zoom */
+  --kr-minimap-width: 16px;
+  --kr-tick-ahead: oklch(96% 0.02 260 / 0.18);
+  --kr-tick-read:  oklch(82% 0.16 160 / 0.48);
+
+  /* Tooltip (mini-map hover preview) */
+  --kr-tooltip-bg: oklch(14% 0.02 270 / 0.92);
+  --kr-tooltip-border: oklch(82% 0.16 160 / 0.28);
 }
 
 /* Light variant — triggered by data attr, intentional not automatic */
@@ -103,4 +112,11 @@
     0 8px 22px -12px oklch(0% 0 0 / 0.2);
 
   --kr-grain-opacity: 0.045;
+
+  /* Mini-map — darker ticks on a light surface */
+  --kr-tick-ahead: oklch(18% 0.02 265 / 0.22);
+  --kr-tick-read:  oklch(55% 0.16 170 / 0.55);
+
+  --kr-tooltip-bg: oklch(22% 0.015 265 / 0.96);
+  --kr-tooltip-border: oklch(55% 0.16 170 / 0.32);
 }

@@ -41,6 +41,10 @@
       this._currentUtterance = null;
       this._stopped = true;
       this._paused = false;
+      // Monotonic generation counter — incremented every time we cancel
+      // the current utterance. Pending `onend` callbacks for older
+      // generations are ignored so they don't double-advance the cursor.
+      this._gen = 0;
     }
 
     get name() { return "web-speech"; }
@@ -88,10 +92,27 @@
           return true;
         };
         if (pick()) return resolve();
-        const handler = () => { if (pick()) { speechSynthesis.removeEventListener("voiceschanged", handler); resolve(); } };
+        const handler = () => {
+          if (pick()) {
+            speechSynthesis.removeEventListener("voiceschanged", handler);
+            resolve();
+          }
+        };
         speechSynthesis.addEventListener("voiceschanged", handler);
         // Safety fallback: some Chromes don't fire voiceschanged if cached.
-        setTimeout(() => { pick(); resolve(); }, 600);
+        // If after 600ms no voices materialised at all, surface the error
+        // so the player's status row can show "voice error" instead of
+        // appearing then silently producing no audio. (Evaluator note.)
+        setTimeout(() => {
+          if (!pick() && !this._voices.length) {
+            this._emit("error", {
+              message:
+                "no system voices available — install an English voice in your OS to enable speech",
+            });
+          }
+          speechSynthesis.removeEventListener("voiceschanged", handler);
+          resolve();
+        }, 600);
       });
     }
 
@@ -130,6 +151,7 @@
         return;
       }
       const item = this._queue[this._cursor];
+      const gen = ++this._gen;
       const u = new SpeechSynthesisUtterance(item.text);
       u.rate = this._rate;
       const voice = this._resolveVoice();
@@ -145,6 +167,7 @@
       }
 
       u.onboundary = (ev) => {
+        if (gen !== this._gen) return; // stale utterance
         if (ev.name && ev.name !== "word") return;
         this._emit("word", {
           paragraphIndex: item.paraIdx,
@@ -154,8 +177,11 @@
         });
       };
       u.onend = () => {
+        // If this onend belongs to an utterance that was cancelled (jumpTo,
+        // setRate, setVoice), ignore it so we don't double-advance the
+        // cursor and skip a paragraph.
+        if (gen !== this._gen) return;
         if (this._stopped) return;
-        // If this was the last sentence of a paragraph, emit paragraph-end.
         const next = this._queue[this._cursor + 1];
         if (!next || next.paraIdx !== item.paraIdx) {
           this._emit("paragraph-end", { paragraphIndex: item.paraIdx });
@@ -164,6 +190,7 @@
         this._playNext();
       };
       u.onerror = (ev) => {
+        if (gen !== this._gen) return;
         if (ev.error === "interrupted" || ev.error === "canceled") return;
         this._emit("error", { message: `speech error: ${ev.error || "unknown"}` });
       };

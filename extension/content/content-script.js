@@ -99,19 +99,46 @@
   }
 
   function pickTheme() {
-    // Use the host page's background luminance to pick a theme so the player
-    // contrasts with its surroundings.
+    // Pick whichever theme contrasts with the host page so the floating
+    // player reads as a discrete object, not as a hole in the page.
+    //
+    // Walk body → documentElement looking for the first non-transparent
+    // background. Most light articles render `rgba(0,0,0,0)` on body but
+    // white on html; reading body alone misclassifies them as dark.
     try {
-      const bg = getComputedStyle(document.body).backgroundColor || "rgb(255,255,255)";
-      const m = bg.match(/rgba?\(([^)]+)\)/);
-      if (!m) return "dark";
-      const [r, g, b] = m[1].split(",").map(n => parseFloat(n));
-      const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
-      return luminance > 170 ? "dark" : "dark";
-      // Default: dark. Light is opt-in via popup toggle (future iter).
+      const luminance = readPageLuminance();
+      if (luminance == null) return "dark";
+      // > 170 ≈ a clearly light surface → use the light variant of the
+      // player so it doesn't punch a graphite hole in the page.
+      // Otherwise stay on the dark default.
+      return luminance > 170 ? "light" : "dark";
     } catch {
       return "dark";
     }
+  }
+
+  function readPageLuminance() {
+    const candidates = [document.body, document.documentElement].filter(Boolean);
+    for (const el of candidates) {
+      const bg = getComputedStyle(el).backgroundColor;
+      const lum = parseLuminance(bg);
+      if (lum != null) return lum;
+    }
+    // Nothing opaque — fall back to the user's OS preference if exposed.
+    try {
+      if (matchMedia("(prefers-color-scheme: light)").matches) return 240;
+    } catch {}
+    return null;
+  }
+
+  function parseLuminance(color) {
+    if (!color) return null;
+    const m = color.match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const parts = m[1].split(",").map((n) => parseFloat(n));
+    const [r, g, b, a] = parts;
+    if (parts.length === 4 && a === 0) return null; // transparent — skip
+    return 0.299 * r + 0.587 * g + 0.114 * b;
   }
 
   function showToast(message) {

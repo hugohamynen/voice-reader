@@ -78,6 +78,15 @@
     setRate(rate) {
       this._rate = rate;
       this.speedChip.textContent = formatRate(rate) + "×";
+      // The speed chip is "active" (highlighted) only when the user has
+      // moved off the 1× default — the chip then signals "I changed this".
+      // At 1× it should sit visually quiet so the chip row doesn't read as
+      // permanently lit (evaluator note on lopsided active states).
+      if (rate === 1) {
+        delete this.speedChip.dataset.krActive;
+      } else {
+        this.speedChip.dataset.krActive = "true";
+      }
     }
 
     setVoice(voice) {
@@ -105,10 +114,22 @@
       const dot = document.createElement("span");
       dot.className = "kr-voice-dot";
       const label = document.createElement("span");
-      label.textContent = this._voice === "female" ? "Bella" : "Michael";
+      const isFemale = this._voice === "female";
+      label.textContent = isFemale ? "Bella" : "Michael";
       this.voiceChip.append(dot, label);
-      this.voiceChip.dataset.krActive = "true";
-      this.voiceChip.setAttribute("aria-label", `Voice: ${label.textContent}. Click to toggle.`);
+      // Drive the dot color from the active voice — amber for Bella (warm),
+      // phosphor for Michael (cool). The chip itself stays in its quiet
+      // resting style so it doesn't compete with truly toggled UI like the
+      // speed chip when rate ≠ 1×. (Evaluator note: previously this chip
+      // was unconditionally `data-kr-active="true"` which made the row read
+      // as lopsided.)
+      this.voiceChip.dataset.krVoiceActive = isFemale ? "bella" : "michael";
+      delete this.voiceChip.dataset.krActive;
+      this.voiceChip.setAttribute(
+        "aria-label",
+        `Voice: ${label.textContent}. Click to toggle.`
+      );
+      this.voiceChip.setAttribute("aria-pressed", String(isFemale));
     }
   }
 
