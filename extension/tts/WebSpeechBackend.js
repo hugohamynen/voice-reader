@@ -17,13 +17,65 @@
   const MALE_KEYWORDS   = ["male", "daniel", "alex", "fred", "tom", "aaron", "arthur", "oliver", "michael"];
   const FEMALE_KEYWORDS = ["female", "samantha", "victoria", "karen", "moira", "tessa", "allison", "ava", "susan", "zoe", "bella"];
 
+  // Common abbreviations that should NOT terminate a sentence. iter-3:
+  // adds a tiny exception list so "Dr. Smith", "e.g.", "i.e.", "U.S."
+  // don't fire spurious sentence-start events that re-render the
+  // preview mid-paragraph. Lower-cased + dotless for matching.
+  const ABBREV = new Set([
+    "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "fr",
+    "vs", "etc", "eg", "ie", "cf", "approx", "no",
+    "inc", "ltd", "co", "corp",
+    "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+    "mon", "tue", "wed", "thu", "fri", "sat", "sun",
+  ]);
+
   /** @param {string} t */
   function splitSentences(t) {
     if (!t) return [];
     // Split but keep punctuation. Fallback to whole paragraph if no terminators.
-    const parts = t.match(/[^.!?…]+(?:[.!?…]+|$)/g);
-    if (!parts) return [t];
-    return parts.map(s => s.trim()).filter(Boolean);
+    const raw = t.match(/[^.!?…]+(?:[.!?…]+|$)/g);
+    if (!raw) return [t];
+
+    // Re-join consecutive segments where the prior segment ended in a
+    // false-positive abbreviation period. Walks left-to-right, merging
+    // into the head of `out` rather than mutating raw.
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+      const piece = raw[i];
+      if (out.length === 0) { out.push(piece); continue; }
+      const prev = out[out.length - 1];
+      if (endsWithAbbreviation(prev)) {
+        // Merge — the preceding "." was an abbreviation, not a sentence
+        // terminator. Use a single space joiner to preserve readability.
+        out[out.length - 1] = prev.trimEnd() + " " + piece.trimStart();
+      } else {
+        out.push(piece);
+      }
+    }
+    return out.map(s => s.trim()).filter(Boolean);
+  }
+
+  /** True if `s` ends in something like "Dr.", "U.S.", "e.g.", or a single capital + period. */
+  function endsWithAbbreviation(s) {
+    if (!s) return false;
+    // Strip trailing whitespace, ellipsis (…), or "?" / "!" — those are
+    // unambiguous terminators and never an abbreviation.
+    const trimmed = s.replace(/\s+$/, "");
+    if (!/\.$/.test(trimmed)) return false;
+    if (/[!?…]$/.test(trimmed)) return false;
+    // Match the last alphabetic token before the trailing period.
+    // Handles "U.S." (multi-dot acronym), "e.g." (lowercase abbrev),
+    // "Dr." (titlecase abbrev). Single-letter trailing tokens (e.g.
+    // initials like "J.") are always treated as abbreviations.
+    const m = trimmed.match(/([A-Za-z]+)\.$/);
+    if (!m) return false;
+    const word = m[1].toLowerCase();
+    if (word.length === 1) return true; // single letter: initial or part of acronym
+    if (ABBREV.has(word)) return true;
+    // Multi-dot acronyms: "U.S." or "U.K." — token before final period
+    // is preceded by another period+letter pattern.
+    if (/[A-Za-z]\.[A-Za-z]\.$/.test(trimmed)) return true;
+    return false;
   }
 
   class WebSpeechBackend extends TtsBackend {

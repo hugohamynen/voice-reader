@@ -65,6 +65,10 @@
 
     mount(host) {
       host.appendChild(this.root);
+      // Parent the mini-map tooltip on documentElement (NOT .kr-root)
+      // so it escapes the player's `overflow: hidden`. The tooltip uses
+      // `position: fixed` in viewport coordinates.
+      document.documentElement.appendChild(this.progress.tooltip);
       requestAnimationFrame(() => {
         this.root.dataset.krHidden = "false";
       });
@@ -83,6 +87,8 @@
         this._hoverEnterTimer = 0;
       }
       this.root.dataset.krHidden = "true";
+      // Tooltip is now parented on documentElement; remove it explicitly.
+      this.progress?.tooltip?.remove();
       setTimeout(() => this.root.remove(), 320);
     }
 
@@ -120,6 +126,12 @@
         // generic capsule of text.
         if (playing) this.pill.setStatus("Reading");
         else if (this.state.paused) this.pill.setStatus("Paused");
+        // When pausing or stopping, return the audio-reactive bars to
+        // their CSS rest baseline so a stale spike doesn't freeze on
+        // screen. (The CSS kr-bars keyframe gating already pauses the
+        // looping animation, but JS-driven inline transforms need an
+        // explicit release.)
+        if (!playing) this.pill.resetReactive?.();
       }
     }
 
@@ -151,8 +163,10 @@
       // Mini-map on the left edge
       this.progress = new ProgressViz((idx) => this._jumpTo(idx));
       player.appendChild(this.progress.root);
-      // Tooltip lives on the root so it can escape player overflow.
-      this.root.appendChild(this.progress.tooltip);
+      // Tooltip is appended to documentElement on mount() so it lives in
+      // viewport coordinates and can never land inside player overflow.
+      // (iter-3 fix: previously parented on .kr-root, where positioning
+      // math placed it on top of the serif preview.)
 
       // Header row
       const header = document.createElement("div");
@@ -217,6 +231,12 @@
         }
         const paraCharIndex = this._sentenceOffsetInPara + charIndex;
         this._highlightWordAt(paraCharIndex, para);
+        // Audio-reactive pill: spike a bar on every word boundary, so
+        // the collapsed pill twitches *with* the actual speech rather
+        // than running a synced CSS loop. Honest about the signal
+        // source (per-word events from SpeechSynthesisUtterance), and
+        // PillCollapsed.pulse() is a no-op under prefers-reduced-motion.
+        this.pill?.pulse?.();
       });
       this.tts.on("paragraph-end", ({ paragraphIndex }) => {
         // optional: pulse the tick

@@ -10,8 +10,14 @@
  *
  * iter-2: widened rail (16px), raised tick contrast, and a hover
  * scrub-preview tooltip that shows the first words of each paragraph
- * before you click. The tooltip lives on an overlay node that the caller
- * parents outside the player's overflow clip.
+ * before you click.
+ *
+ * iter-3: the tooltip is parented on `document.documentElement` and
+ * positioned with `position: fixed` in viewport coordinates so it can
+ * never land inside the player overflow region. Because the player sits
+ * in the bottom-right corner with the rail on its left edge, the
+ * tooltip is anchored to the LEFT of the rail (clamped into viewport)
+ * and carries a right-pointing caret aimed at the hovered tick.
  */
 
 (() => {
@@ -32,7 +38,9 @@
       this.root.setAttribute("aria-valuemax", "0");
       this.root.setAttribute("aria-valuenow", "0");
 
-      // Floating tooltip — parented to .kr-root (outside player overflow).
+      // Floating tooltip — Player.mount() appends this on
+      // document.documentElement so it lives in viewport coordinates and
+      // can never land inside the player's `overflow: hidden` clip.
       this.tooltip = document.createElement("div");
       this.tooltip.className = "kr-minimap-preview";
       this.tooltip.dataset.krOpen = "false";
@@ -150,28 +158,63 @@
       this._tooltipLabel.textContent = `¶ ${idx + 1} · ${para.wordCount} words`;
       this._tooltipText.textContent = snippet + more;
 
-      // Position the tooltip relative to the player parent (.kr-root).
-      // We position so that the tooltip sits to the right of the tick,
-      // vertically centered on it, clipped so it never goes off screen.
-      const rootRect = this.root.getBoundingClientRect();
+      // The tooltip is parented on `document.documentElement` and uses
+      // `position: fixed` in viewport coordinates so it is *guaranteed*
+      // to escape the player's `overflow: hidden` clip and never overlap
+      // the serif preview. (iter-2 bug: tooltip was parented on
+      // `.kr-root` and computed `left` in root-local space, which placed
+      // it inside the player body.)
+      //
+      // Geometry: anchor the tooltip to the LEFT of the rail (the
+      // direction with viewport space when the player is in its default
+      // bottom-right corner), vertically centred on the hovered tick,
+      // with an 8px gap and a right-pointing caret. Clamp into viewport.
+      const railRect = this.root.getBoundingClientRect();
       const tickRect = tickEl.getBoundingClientRect();
-      const host = this.tooltip.parentElement;
-      if (!host) return;
-      const hostRect = host.getBoundingClientRect();
+      const t = this.tooltip;
 
-      // offset X: rail right edge + 10px gap, measured in .kr-root space
-      const left = rootRect.right - hostRect.left + 10;
-      // vertical: center on the tick, measured in .kr-root space
-      const tickCenter = tickRect.top + tickRect.height / 2 - hostRect.top;
+      // Measure FIRST while the tooltip is still hidden — visibility:hidden
+      // contributes to layout, so getBoundingClientRect returns real
+      // dimensions without a visible flicker.
+      const ttRect = t.getBoundingClientRect();
+      const ttW = ttRect.width || 200;
+      const ttH = ttRect.height || 56;
 
-      this.tooltip.style.left = `${Math.round(left)}px`;
-      this.tooltip.style.top = `${Math.round(tickCenter)}px`;
-      this.tooltip.style.transform = ""; // reset; real transform is in CSS
-      // Fine-adjust with translate so the tooltip is vertically centered.
-      this.tooltip.style.setProperty("--kr-tooltip-nudge-y", "-50%");
-      this.tooltip.style.translate = `0 var(--kr-tooltip-nudge-y)`;
+      const GAP = 10;
+      const VIEW_PAD = 8;
 
-      this.tooltip.dataset.krOpen = "true";
+      // Default placement: left of the rail.
+      let side = "left";
+      let left = railRect.left - ttW - GAP;
+      // If we don't fit on the left (rare — narrow viewport with player
+      // pushed flush to the left), fall back to right of the rail.
+      if (left < VIEW_PAD) {
+        side = "right";
+        left = railRect.right + GAP;
+        // Clamp right edge into viewport.
+        const maxLeft = window.innerWidth - ttW - VIEW_PAD;
+        if (left > maxLeft) left = Math.max(VIEW_PAD, maxLeft);
+      }
+
+      // Vertical: centre on the tick, then clamp into viewport.
+      const tickCenterY = tickRect.top + tickRect.height / 2;
+      let top = tickCenterY - ttH / 2;
+      const maxTop = window.innerHeight - ttH - VIEW_PAD;
+      if (top < VIEW_PAD) top = VIEW_PAD;
+      else if (top > maxTop) top = maxTop;
+
+      // Caret position: anchor it at the tick's centre, expressed as a
+      // pixel offset from the tooltip's top edge so it tracks the tick
+      // even when the tooltip is clamped against a viewport edge.
+      const caretY = Math.round(tickCenterY - top);
+      // Clamp caret into the tooltip body so it never floats off the edge.
+      const safeCaretY = Math.max(10, Math.min(ttH - 10, caretY));
+
+      t.style.left = `${Math.round(left)}px`;
+      t.style.top = `${Math.round(top)}px`;
+      t.style.setProperty("--kr-tooltip-caret-y", `${safeCaretY}px`);
+      t.dataset.krSide = side;
+      t.dataset.krOpen = "true";
     }
 
     _scheduleClose() {
