@@ -2,7 +2,7 @@
  * Player — the floating UI shell.
  *
  * Owns:
- *   - DOM structure (expanded + collapsed pill)
+ *   - DOM structure (expanded player)
  *   - State: paragraph index, playing, rate, voice, theme
  *   - Wiring between TtsBackend events and the child widgets
  *
@@ -17,7 +17,6 @@
 
   const TransportControls = self.KR_TransportControls;
   const ProgressViz = self.KR_ProgressViz;
-  const PillCollapsed = self.KR_PillCollapsed;
 
   class Player {
     /**
@@ -40,17 +39,18 @@
         index: 0,
         playing: false,
         paused: false,
-        collapsed: false,
         rate: opts.initialRate,
         voice: opts.initialVoice,
+        // True between voice-loading and voice-loaded. When true, all
+        // transport input (play/pause, skip, speed, voice, keyboard) is
+        // ignored so we don't queue actions against a half-swapped pipeline.
+        voiceLoading: false,
       };
 
       this.root = this._buildRoot(opts.grainUrl);
       this._buildExpanded();
-      this._buildCollapsed();
       this._wireTts();
       this._wireKeyboard();
-      this._wireHoverCollapse();
 
       this.progress.render(this.article.paragraphs.map(p => ({
         text: p.text,
@@ -59,8 +59,6 @@
       this.progress.setCurrent(0);
       this._renderPreview(this.article.paragraphs[0]?.text || "");
       this._updateCounter();
-      this._updatePillProgress(0);
-      this.pill.setProgress(0, this.article.paragraphs.length);
     }
 
     mount(host) {
@@ -78,14 +76,6 @@
       this.tts.stop();
       this.highlighter.clear();
       if (this._onKey) document.removeEventListener("keydown", this._onKey, true);
-      if (this._hoverLeaveTimer) {
-        clearTimeout(this._hoverLeaveTimer);
-        this._hoverLeaveTimer = 0;
-      }
-      if (this._hoverEnterTimer) {
-        clearTimeout(this._hoverEnterTimer);
-        this._hoverEnterTimer = 0;
-      }
       this.root.dataset.krHidden = "true";
       // Tooltip is now parented on documentElement; remove it explicitly.
       this.progress?.tooltip?.remove();
@@ -97,6 +87,7 @@
     }
 
     pauseResume() {
+      if (this.state.voiceLoading) return;
       if (this.state.playing) {
         this.tts.pause();
         this.state.playing = false;
@@ -114,31 +105,10 @@
       }
     }
 
-    /** Mirror playing state into both the expanded and pill surfaces so the
-     *  breathing dot + pill waveform only animate when audio is actually
-     *  playing (fixes evaluator note on breathing dot + invisible bars). */
+    /** Mirror playing state into the expanded surface so the breathing dot
+     *  only animates when audio is actually playing. */
     _setPlayingFlag(playing) {
       this.playerEl.dataset.krPlaying = String(playing);
-      if (this.pill?.root) {
-        this.pill.root.dataset.krPlaying = String(playing);
-        // Keep the pill's primary label honest about the state so the
-        // collapsed surface still reads as an audio app rather than a
-        // generic capsule of text.
-        if (playing) this.pill.setStatus("Reading");
-        else if (this.state.paused) this.pill.setStatus("Paused");
-        // When pausing or stopping, return the audio-reactive bars to
-        // their CSS rest baseline so a stale spike doesn't freeze on
-        // screen. (The CSS kr-bars keyframe gating already pauses the
-        // looping animation, but JS-driven inline transforms need an
-        // explicit release.)
-        if (!playing) this.pill.resetReactive?.();
-      }
-    }
-
-    setCollapsed(flag) {
-      this.state.collapsed = flag;
-      this.root.dataset.krCollapsed = String(flag);
-      (flag ? this.pill.root : this.playerEl).focus?.();
     }
 
     // ===== build =====
@@ -147,7 +117,6 @@
       const root = document.createElement("div");
       root.className = "kr-root";
       root.dataset.krHidden = "true";
-      root.dataset.krCollapsed = "false";
       root.style.setProperty("--kr-grain-url", `url(${JSON.stringify(grainUrl)})`);
       return root;
     }
@@ -156,7 +125,7 @@
       const player = document.createElement("section");
       player.className = "kr-player";
       player.setAttribute("role", "region");
-      player.setAttribute("aria-label", "Kokoro Reader player");
+      player.setAttribute("aria-label", "Voice Reader player");
       player.dataset.krPlaying = "false";
       player.tabIndex = -1;
 
@@ -192,11 +161,16 @@
       // Controls row
       this.controls = new TransportControls({
         onPlayPause: () => this.pauseResume(),
-        onPrev: () => this._jumpTo(Math.max(0, this.state.index - 1)),
-        onNext: () => this._jumpTo(Math.min(this.article.paragraphs.length - 1, this.state.index + 1)),
-        onRate: (r) => { this.state.rate = r; this.tts.setRate(r); persist({ rate: r }); },
-        onVoice: (v) => { this.state.voice = v; this.tts.setVoice(v); persist({ voice: v }); },
-        onCollapse: () => this.setCollapsed(true),
+        onPrev: () => { if (!this.state.voiceLoading) this._jumpTo(Math.max(0, this.state.index - 1)); },
+        onNext: () => { if (!this.state.voiceLoading) this._jumpTo(Math.min(this.article.paragraphs.length - 1, this.state.index + 1)); },
+        onRate: (r) => {
+          if (this.state.voiceLoading) return;
+          this.state.rate = r; this.tts.setRate(r); persist({ rate: r });
+        },
+        onVoice: (v) => {
+          if (this.state.voiceLoading) return;
+          this.state.voice = v; this.tts.setVoice(v); persist({ voice: v });
+        },
         onClose: () => this._close(),
       });
       this.controls.setRate(this.state.rate);
@@ -205,11 +179,6 @@
 
       this.playerEl = player;
       this.root.appendChild(player);
-    }
-
-    _buildCollapsed() {
-      this.pill = new PillCollapsed(() => this.setCollapsed(false));
-      this.root.appendChild(this.pill.root);
     }
 
     // ===== tts wiring =====
@@ -231,12 +200,6 @@
         }
         const paraCharIndex = this._sentenceOffsetInPara + charIndex;
         this._highlightWordAt(paraCharIndex, para);
-        // Audio-reactive pill: spike a bar on every word boundary, so
-        // the collapsed pill twitches *with* the actual speech rather
-        // than running a synced CSS loop. Honest about the signal
-        // source (per-word events from SpeechSynthesisUtterance), and
-        // PillCollapsed.pulse() is a no-op under prefers-reduced-motion.
-        this.pill?.pulse?.();
       });
       this.tts.on("paragraph-end", ({ paragraphIndex }) => {
         // optional: pulse the tick
@@ -248,11 +211,18 @@
         this._setPlayingFlag(false);
         // Remove the on-page glow cleanly so no stale highlight remains.
         this.highlighter.clear();
-        this.pill?.setStatus?.("Done");
         this._setStatus("done", "default");
       });
       this.tts.on("error", ({ message }) => {
         this._setStatus(`voice error: ${message}`, "error");
+      });
+      this.tts.on("voice-loading", ({ voice }) => {
+        this.state.voiceLoading = true;
+        this.controls.setVoiceLoading(true, voice);
+      });
+      this.tts.on("voice-loaded", () => {
+        this.state.voiceLoading = false;
+        this.controls.setVoiceLoading(false);
       });
     }
 
@@ -282,14 +252,6 @@
       this.highlighter.setCurrent(p.el);
       this._renderPreview(p.text);
       this._updateCounter();
-      this.pill.setProgress(i, this.article.paragraphs.length);
-      this._updatePillProgress(i);
-    }
-
-    _updatePillProgress(i) {
-      const total = Math.max(1, this.article.paragraphs.length);
-      const frac = Math.min(1, Math.max(0, (i + 1) / total));
-      this.pill?.root?.style.setProperty("--kr-pill-progress", String(frac));
     }
 
     _renderPreview(text) {
@@ -377,6 +339,9 @@
     _wireKeyboard() {
       this._onKey = (e) => {
         if (!this.root.isConnected) return;
+        // While the voice model is loading, ignore shortcuts — the
+        // transport controls are visually locked for the same reason.
+        if (this.state.voiceLoading && e.key !== "Escape") return;
         const target = e.target;
 
         // Where is the focus?
@@ -425,67 +390,6 @@
         }
       };
       document.addEventListener("keydown", this._onKey, true);
-    }
-
-    /**
-     * Hover-to-expand on the pill, and auto-collapse on inactivity when
-     * expanded — implements the spec line "collapse to a thin pill when
-     * not focused; expand on hover".
-     *
-     * Behaviour:
-     *  - mouseenter on pill → expand after 220ms (avoid accidental brushes)
-     *  - mouseleave anywhere on .kr-root + no focus inside → collapse
-     *    after 1800ms idle. Cancelled by re-entering or by focusing a
-     *    control inside the player.
-     *  - prefers-reduced-motion still respected via CSS.
-     */
-    _wireHoverCollapse() {
-      const EXPAND_DELAY = 220;
-      const COLLAPSE_DELAY = 1800;
-
-      const cancelEnter = () => {
-        if (this._hoverEnterTimer) {
-          clearTimeout(this._hoverEnterTimer);
-          this._hoverEnterTimer = 0;
-        }
-      };
-      const cancelLeave = () => {
-        if (this._hoverLeaveTimer) {
-          clearTimeout(this._hoverLeaveTimer);
-          this._hoverLeaveTimer = 0;
-        }
-      };
-
-      // Expand on pill hover
-      this.pill.root.addEventListener("mouseenter", () => {
-        if (!this.state.collapsed) return;
-        cancelEnter();
-        this._hoverEnterTimer = setTimeout(() => {
-          if (this.state.collapsed) this.setCollapsed(false);
-        }, EXPAND_DELAY);
-      });
-      this.pill.root.addEventListener("mouseleave", () => cancelEnter());
-
-      // Auto-collapse the expanded player on idle
-      this.root.addEventListener("mouseenter", () => cancelLeave());
-      this.root.addEventListener("mouseleave", () => {
-        if (this.state.collapsed) return;
-        // Don't auto-collapse if a control inside the player has focus.
-        if (this.root.contains(document.activeElement)) return;
-        cancelLeave();
-        this._hoverLeaveTimer = setTimeout(() => {
-          if (this.state.collapsed) return;
-          if (this.root.contains(document.activeElement)) return;
-          this.setCollapsed(true);
-        }, COLLAPSE_DELAY);
-      });
-
-      // Focus into the player cancels any pending collapse.
-      this.root.addEventListener(
-        "focusin",
-        () => cancelLeave(),
-        true
-      );
     }
   }
 

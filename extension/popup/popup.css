@@ -73,12 +73,6 @@ html, body {
   color: var(--kr-text);
 }
 
-.kp-row {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .kp-label {
   font-family: var(--kr-font-mono);
   font-size: 10px;
@@ -88,62 +82,47 @@ html, body {
   margin: 0;
 }
 
-.kp-segmented {
-  display: flex;
-  gap: 4px;
-  padding: 3px;
-  background: oklch(100% 0 0 / 0.04);
-  border-radius: 10px;
-  border: 1px solid oklch(100% 0 0 / 0.05);
-  flex-wrap: wrap;
-}
-
-.kp-seg {
-  appearance: none;
-  background: transparent;
-  border: 0;
-  color: var(--kr-text-muted);
-  font-family: var(--kr-font-mono);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  padding: 6px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-  flex: 1 0 auto;
-  transition: background 140ms var(--kr-ease-out), color 140ms var(--kr-ease-out);
-}
-
-.kp-seg:hover {
-  background: oklch(100% 0 0 / 0.06);
-  color: var(--kr-text);
-}
-
-.kp-seg[aria-checked="true"] {
-  background: var(--kr-accent-soft);
-  color: var(--kr-accent);
-}
-
-.kp-seg:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--kr-accent);
-}
-
-.kp-shortcut {
+.kp-shortcut-hero {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 18px 20px;
+  background:
+    radial-gradient(circle at 50% 0%, oklch(82% 0.16 160 / 0.18), transparent 65%),
+    oklch(100% 0 0 / 0.04);
+  border: 1px solid oklch(82% 0.16 160 / 0.22);
+  border-radius: 16px;
+  text-align: center;
 }
 
-.kp-kbd {
+.kp-shortcut-hero .kp-label {
+  align-self: center;
+}
+
+.kp-kbd-hero {
   font-family: var(--kr-font-mono);
-  font-size: 12px;
-  padding: 4px 8px;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  padding: 14px 22px;
   background: oklch(100% 0 0 / 0.06);
-  border: 1px solid oklch(100% 0 0 / 0.08);
-  border-radius: 6px;
-  display: inline-block;
-  width: fit-content;
+  border: 1px solid oklch(82% 0.16 160 / 0.35);
+  border-radius: 12px;
   color: var(--kr-text);
+  box-shadow:
+    0 6px 20px oklch(82% 0.16 160 / 0.18),
+    inset 0 -2px 0 oklch(100% 0 0 / 0.05);
+  display: inline-block;
+  line-height: 1;
+}
+
+.kp-hero-hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--kr-text-muted);
+  margin: 0;
+  max-width: 28ch;
 }
 
 .kp-hint {
@@ -204,6 +183,3 @@ html, body {
   box-shadow: 0 0 6px var(--kr-accent);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .kp-seg { transition: none; }
-}

@@ -35,12 +35,13 @@
   async function openPlayer() {
     const article = self.KR_extractArticle();
     if (!article.ok) {
-      showToast("Kokoro Reader couldn't find an article on this page.");
+      showToast("Voice Reader couldn't find an article on this page.");
       return;
     }
 
-    // Pick a backend. Kokoro isn't wired yet (iter 1) so init() throws and
-    // we fall back to Web Speech. Same call-site wiring will apply in iter 2.
+    // Pick a backend. The neural scaffold isn't wired yet (iter 1) so init()
+    // throws and we fall back to Web Speech. Same call-site wiring will apply
+    // in iter 2.
     currentBackend = await pickBackend();
 
     const prefs = await readPrefs();
@@ -83,7 +84,7 @@
       wireVoiceProgressToasts(p);
       return p;
     } catch (err) {
-      console.warn("[Kokoro] Piper unavailable, falling back to Web Speech", err);
+      console.warn("[VoiceReader] Piper unavailable, falling back to Web Speech", err);
       const w = new self.KR_WebSpeechBackend();
       await w.init();
       return w;
@@ -93,27 +94,46 @@
   /**
    * First-time voice downloads are ~63 MB — noticeable on slow networks.
    * Surface a single updating toast so the pill isn't silent for 5-10s.
+   *
+   * Dismissal is driven by whichever signal lands first:
+   *   - a `progress` event with loaded >= total
+   *   - `ready` (pipeline verified)
+   *   - `start` / `sentence-start` (audio actually playing)
+   * This guards against the "stuck at 99%" case where the download
+   * finishes without a final progress tick.
    */
   function wireVoiceProgressToasts(backend) {
     let toastEl = null;
     let lastPct = -1;
+    let dismissed = false;
+
+    const dismiss = (finalText) => {
+      if (dismissed || !toastEl) return;
+      dismissed = true;
+      const node = toastEl;
+      toastEl = null;
+      if (finalText) node.textContent = finalText;
+      setTimeout(() => {
+        node.style.opacity = "0";
+        setTimeout(() => node.remove(), 260);
+      }, finalText ? 900 : 0);
+    };
+
     backend.on("progress", ({ loaded, total }) => {
-      if (!total) return;
+      if (dismissed || !total) return;
       const pct = Math.min(99, Math.floor((loaded / total) * 100));
       if (pct === lastPct) return;
       lastPct = pct;
       if (!toastEl) toastEl = showPersistentToast(`Loading voice… ${pct}%`);
       else toastEl.textContent = `Loading voice… ${pct}%`;
-      if (loaded >= total && toastEl) {
-        const node = toastEl;
-        toastEl = null;
-        node.textContent = "Voice ready";
-        setTimeout(() => { node.style.opacity = "0"; setTimeout(() => node.remove(), 260); }, 900);
-      }
+      if (loaded >= total) dismiss("Voice ready");
     });
+    backend.on("ready", () => dismiss("Voice ready"));
+    backend.on("start", () => dismiss(null));
+    backend.on("sentence-start", () => dismiss(null));
     backend.on("error", ({ message }) => {
-      if (toastEl) { toastEl.remove(); toastEl = null; }
-      showToast(`Kokoro Reader: ${message}`);
+      dismiss(null);
+      showToast(`Voice Reader: ${message}`);
     });
   }
 

@@ -15,7 +15,6 @@
     prev: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M5.5 4.5v11a.8.8 0 0 0 1.6 0V11l7 4.3c.6.4 1.4 0 1.4-.8V5.5c0-.8-.8-1.2-1.4-.8L7.1 9V4.5a.8.8 0 0 0-1.6 0Z"/></svg>',
     next: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M14.5 4.5v11a.8.8 0 0 1-1.6 0V11l-7 4.3a.9.9 0 0 1-1.4-.8V5.5c0-.8.8-1.2 1.4-.8L12.9 9V4.5a.8.8 0 0 1 1.6 0Z"/></svg>',
     close: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M5.5 5.5l9 9m0-9l-9 9"/></svg>',
-    minimize: '<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M5 13l5-5 5 5"/></svg>',
   };
 
   /**
@@ -26,7 +25,6 @@
    * @property {(rate:number) => void} onRate
    * @property {(voice:"male"|"female") => void} onVoice
    * @property {() => void} onClose
-   * @property {() => void} onCollapse
    */
 
   class TransportControls {
@@ -36,6 +34,13 @@
       this._rate = 1;
       this._voice = "female";
       this._playing = false;
+      /** True between voice-loading and voice-loaded events. Drives the
+       *  `data-kr-loading` state on the root (visual lock via CSS) and
+       *  short-circuits chip click handlers. */
+      this._loading = false;
+      /** If we're loading, this is the voice we're loading ("male"|"female")
+       *  so the chip can say "Loading Michael…" instead of the old label. */
+      this._loadingVoice = null;
 
       this.root = document.createElement("div");
       this.root.className = "kr-controls";
@@ -50,7 +55,6 @@
       this.voiceChip = mkChip("Toggle voice", "", () => this._toggleVoice());
       this._renderVoiceChip();
 
-      this.minBtn = mkBtn("Collapse to pill", icons.minimize, () => this.h.onCollapse());
       this.closeBtn = mkBtn("Close (Esc)", icons.close, () => this.h.onClose());
 
       const spacer = document.createElement("div");
@@ -64,7 +68,7 @@
         divider,
         this.speedChip, this.voiceChip,
         spacer,
-        this.minBtn, this.closeBtn
+        this.closeBtn
       );
     }
 
@@ -94,7 +98,20 @@
       this._renderVoiceChip();
     }
 
+    /**
+     * Reflect voice-model loading into the chip row.
+     * @param {boolean} loading
+     * @param {"male"|"female"|null} [voice] voice being loaded
+     */
+    setVoiceLoading(loading, voice) {
+      this._loading = Boolean(loading);
+      this._loadingVoice = this._loading ? (voice || this._voice) : null;
+      this.root.dataset.krLoading = this._loading ? "true" : "false";
+      this._renderVoiceChip();
+    }
+
     _cycleSpeed() {
+      if (this._loading) return;
       const i = SPEEDS.indexOf(this._rate);
       const next = SPEEDS[(i + 1) % SPEEDS.length];
       this._rate = next;
@@ -103,6 +120,7 @@
     }
 
     _toggleVoice() {
+      if (this._loading) return;
       const next = this._voice === "female" ? "male" : "female";
       this._voice = next;
       this._renderVoiceChip();
@@ -114,22 +132,39 @@
       const dot = document.createElement("span");
       dot.className = "kr-voice-dot";
       const label = document.createElement("span");
-      const isFemale = this._voice === "female";
-      label.textContent = isFemale ? "Bella" : "Michael";
+
+      // Loading takes precedence: show the voice we're loading, not the
+      // old one. The chip is visually disabled via data-kr-loading on the
+      // root; here we just update the label + dot styling.
+      const displayVoice = this._loading
+        ? (this._loadingVoice || this._voice)
+        : this._voice;
+      const displayName = displayVoice === "female" ? "Bella" : "Michael";
+      label.textContent = this._loading
+        ? `Loading ${displayName}…`
+        : displayName;
       this.voiceChip.append(dot, label);
-      // Drive the dot color from the active voice — amber for Bella (warm),
-      // phosphor for Michael (cool). The chip itself stays in its quiet
-      // resting style so it doesn't compete with truly toggled UI like the
-      // speed chip when rate ≠ 1×. (Evaluator note: previously this chip
-      // was unconditionally `data-kr-active="true"` which made the row read
-      // as lopsided.)
-      this.voiceChip.dataset.krVoiceActive = isFemale ? "bella" : "michael";
+
+      // Drive the dot color from the voice being displayed — amber for
+      // Bella (warm), phosphor for Michael (cool).
+      this.voiceChip.dataset.krVoiceActive = displayVoice === "female" ? "bella" : "michael";
       delete this.voiceChip.dataset.krActive;
-      this.voiceChip.setAttribute(
-        "aria-label",
-        `Voice: ${label.textContent}. Click to toggle.`
-      );
-      this.voiceChip.setAttribute("aria-pressed", String(isFemale));
+      if (this._loading) {
+        this.voiceChip.setAttribute("aria-busy", "true");
+        this.voiceChip.setAttribute("aria-disabled", "true");
+        this.voiceChip.setAttribute(
+          "aria-label",
+          `Loading ${displayName} voice model. Controls disabled.`
+        );
+      } else {
+        this.voiceChip.removeAttribute("aria-busy");
+        this.voiceChip.removeAttribute("aria-disabled");
+        this.voiceChip.setAttribute(
+          "aria-label",
+          `Voice: ${displayName}. Click to toggle.`
+        );
+      }
+      this.voiceChip.setAttribute("aria-pressed", String(displayVoice === "female"));
     }
   }
 

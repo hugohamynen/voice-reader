@@ -1,5 +1,5 @@
 /*
- * Kokoro Reader — floating player
+ * Voice Reader — floating player
  * Style direction: graphite glass + grain + a phosphor inner light.
  * Paragraph mini-map on the left edge is the signature interaction:
  * it doubles as scrubber, progress bar, and article shape.
@@ -200,9 +200,8 @@
   inset: auto;
   left: 0;
   top: 0;
-  min-width: 160px;
   max-width: 260px;
-  padding: 8px 10px;
+  padding: 10px 14px;
   border-radius: 10px;
   background: var(--kr-tooltip-bg);
   backdrop-filter: blur(20px) saturate(160%);
@@ -266,20 +265,12 @@
 
 .kr-minimap-preview-label {
   font-family: var(--kr-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: 16px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--kr-accent);
-  margin-bottom: 3px;
   display: block;
-}
-
-.kr-minimap-preview-text {
-  font-family: var(--kr-font-serif);
-  font-size: 12.5px;
-  line-height: 1.32;
-  color: var(--kr-text);
-  display: block;
+  white-space: nowrap;
 }
 
 /* ============== Header ============== */
@@ -335,11 +326,18 @@
   line-height: 1.42;
   color: var(--kr-text);
   margin-bottom: 14px;
-  max-height: 3.8em;
+  /* 3 lines × 1.42 line-height = 4.26em. Match so the clamped ellipsis
+     sits on the baseline instead of being vertically clipped. */
+  max-height: calc(1.42em * 3);
   overflow: hidden;
+  text-overflow: ellipsis;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
   display: -webkit-box;
   -webkit-box-orient: vertical;
+  /* Break on word boundaries so the ellipsis never lands mid-character. */
+  overflow-wrap: break-word;
+  word-break: normal;
   transition: opacity var(--kr-dur-mid) var(--kr-ease-out);
   position: relative;
 }
@@ -506,155 +504,50 @@
               box-shadow var(--kr-dur-fast) var(--kr-ease-out);
 }
 
+/* ============== Voice-model loading lock ============== */
+/* Fires while a voice model is downloading. Blocks every button + chip
+   so the user can't queue actions against a half-swapped pipeline. The
+   close button stays reachable so they can bail out. */
+.kr-controls[data-kr-loading="true"] .kr-btn,
+.kr-controls[data-kr-loading="true"] .kr-chip {
+  pointer-events: none;
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.kr-controls[data-kr-loading="true"] .kr-btn[aria-label^="Close"],
+.kr-controls[data-kr-loading="true"] .kr-btn[title^="Close"] {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+.kr-chip[aria-busy="true"] {
+  /* The loading chip itself stays readable (full opacity) so the
+     "Loading Michael…" text doesn't wash out. */
+  opacity: 1;
+  border-color: var(--kr-accent);
+  color: var(--kr-text);
+  background: var(--kr-accent-soft);
+}
+
+.kr-chip[aria-busy="true"] .kr-voice-dot {
+  animation: kr-voice-pulse 1s var(--kr-ease-out) infinite;
+}
+
+@keyframes kr-voice-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50%      { opacity: 1;   transform: scale(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr-chip[aria-busy="true"] .kr-voice-dot {
+    animation: none;
+    opacity: 1;
+  }
+}
+
 .kr-spacer {
   flex: 1;
-}
-
-/* ============== Collapsed pill ============== */
-
-.kr-pill {
-  pointer-events: auto;
-  display: none;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 16px 11px 12px;
-  background: var(--kr-surface-deep);
-  backdrop-filter: blur(var(--kr-blur)) saturate(160%);
-  -webkit-backdrop-filter: blur(var(--kr-blur)) saturate(160%);
-  border-radius: var(--kr-radius-pill);
-  box-shadow: var(--kr-shadow-pill);
-  color: var(--kr-text);
-  cursor: pointer;
-  font-family: var(--kr-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  user-select: none;
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  transition: transform var(--kr-dur-mid) var(--kr-ease-soft),
-              box-shadow var(--kr-dur-mid) var(--kr-ease-soft);
-}
-
-.kr-pill::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: var(--kr-grain-url);
-  background-size: 240px 240px;
-  opacity: var(--kr-grain-opacity);
-  mix-blend-mode: overlay;
-  pointer-events: none;
-}
-
-/* Bottom amber progress arc — shows where we are in the article without
-   needing to expand. Updated via --kr-pill-progress (0..1). */
-.kr-pill::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 4px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--kr-glow) 0%,
-    var(--kr-glow) calc(var(--kr-pill-progress, 0) * 100%),
-    oklch(96% 0.02 260 / 0.12) calc(var(--kr-pill-progress, 0) * 100%),
-    oklch(96% 0.02 260 / 0.12) 100%
-  );
-  box-shadow: 0 0 10px var(--kr-glow-soft);
-  pointer-events: none;
-  z-index: 1;
-}
-
-.kr-pill-wave {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 16px;
-  width: 26px;
-  flex: 0 0 auto;
-}
-
-/* Each bar is an explicit pixel width so it's visible at rest (addresses
-   evaluator note: bars were invisible in pill-zoom screenshot). */
-.kr-pill-wave span {
-  display: block;
-  width: 3px;
-  height: 100%;
-  background: var(--kr-accent);
-  border-radius: 2px;
-  transform-origin: center;
-  transform: scaleY(0.45);
-  box-shadow: 0 0 6px oklch(82% 0.16 160 / 0.4);
-}
-
-.kr-pill[data-kr-playing="true"] .kr-pill-wave span {
-  animation: kr-bars 1.1s var(--kr-ease-in-out) infinite;
-  /* Smooth the JS-driven scaleY between word pulses (≈one frame so
-     decays still snap, but transitions don't look stepped). */
-  transition: transform 32ms linear;
-}
-
-.kr-pill-wave span:nth-child(1) { animation-delay: 0s;    transform: scaleY(0.35); }
-.kr-pill-wave span:nth-child(2) { animation-delay: 0.12s; transform: scaleY(0.6); }
-.kr-pill-wave span:nth-child(3) { animation-delay: 0.24s; transform: scaleY(0.45); }
-.kr-pill-wave span:nth-child(4) { animation-delay: 0.36s; transform: scaleY(0.7); }
-.kr-pill-wave span:nth-child(5) { animation-delay: 0.18s; transform: scaleY(0.4); }
-
-/* When JS is driving the bars from word-boundary pulses, suppress the
-   looping kr-bars CSS animation so the two systems don't fight. The
-   JS sets `style.transform` per frame and CSS yields control. */
-.kr-pill[data-kr-reactive="true"] .kr-pill-wave span {
-  animation: none !important;
-}
-
-.kr-pill-label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  position: relative;
-  z-index: 1;
-}
-
-.kr-pill-label-primary {
-  color: var(--kr-text);
-  font-weight: 500;
-  letter-spacing: 0.1em;
-}
-
-.kr-pill-label-sep {
-  color: var(--kr-text-dim);
-  opacity: 0.6;
-}
-
-.kr-pill-label-secondary {
-  color: var(--kr-text-muted);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
-}
-
-.kr-pill:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    var(--kr-shadow-pill),
-    0 0 0 1px var(--kr-accent-soft);
-}
-
-.kr-pill:focus-visible {
-  outline: none;
-  box-shadow: var(--kr-shadow-pill), 0 0 0 2px var(--kr-accent);
-}
-
-.kr-root[data-kr-collapsed="true"] .kr-player {
-  display: none;
-}
-
-.kr-root[data-kr-collapsed="true"] .kr-pill {
-  display: inline-flex;
 }
 
 /* ============== Loading + error ============== */
@@ -690,16 +583,6 @@
   50% { opacity: 0.45; transform: scale(0.75); }
 }
 
-/* Vary per-bar so the collapsed pill reads as a live waveform rather than
-   a synced equalizer. Each bar uses its own keyframe offsets. */
-@keyframes kr-bars {
-  0%   { transform: scaleY(0.35); }
-  25%  { transform: scaleY(0.9); }
-  50%  { transform: scaleY(0.55); }
-  75%  { transform: scaleY(1); }
-  100% { transform: scaleY(0.35); }
-}
-
 @keyframes kr-fade-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -712,10 +595,9 @@
 /* ============== Responsive ============== */
 
 /* Below ~420px the full player feels cramped even with the 16px tick rail
-   bleed. Auto-collapse to the pill so nothing clips. The user can still
-   expand by hovering (handled in Player.js). */
+   bleed. Shrink to fit but keep the full player visible. */
 @media (max-width: 420px) {
-  .kr-root[data-kr-hidden="false"]:not([data-kr-collapsed="true"]) .kr-player {
+  .kr-root[data-kr-hidden="false"] .kr-player {
     width: calc(100vw - 24px);
     padding-left: 36px;
   }
@@ -725,12 +607,6 @@
   .kr-root {
     right: 12px;
     bottom: 12px;
-  }
-  .kr-root .kr-player {
-    display: none;
-  }
-  .kr-root .kr-pill {
-    display: inline-flex;
   }
 }
 
@@ -758,7 +634,6 @@
 @media (prefers-reduced-motion: reduce) {
   .kr-root,
   .kr-player,
-  .kr-pill,
   .kr-btn,
   .kr-chip,
   .kr-minimap-tick,
@@ -769,8 +644,7 @@
     animation-duration: 1ms !important;
   }
 
-  .kr-eyebrow::before,
-  .kr-pill[data-kr-playing="true"] .kr-pill-wave span {
+  .kr-eyebrow::before {
     animation: none !important;
   }
 

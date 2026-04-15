@@ -80,6 +80,10 @@
       super();
       this._ready = false;
       this._voiceKey = "female";
+      /** Voice keys ("male"/"female") that have been successfully ensured
+       *  at least once this session. Used to distinguish instant switches
+       *  from first-time switches (which require a model download). */
+      this._loadedVoices = new Set();
       this._rate = 1.0;
       this._audioCtx = null;
       this._paragraphs = [];
@@ -116,7 +120,7 @@
       this._emit("ready");
     }
 
-    async speak(paragraphs, opts, startAt = 0) {
+    async speak(paragraphs, opts, startAt = 0, startSentenceAt = 0) {
       if (!Array.isArray(paragraphs) || paragraphs.length === 0) return;
       this.stop();
       this._stopped = false;
@@ -125,14 +129,16 @@
       this._voiceKey = opts?.voice === "male" ? "male" : "female";
       this._rate = clampRate(opts?.rate);
       this._cursor = 0;
-      this._gen++;
+      const gen = ++this._gen;
 
-      // Flatten to a queue of sentences, skipping anything before startAt.
+      // Flatten to a queue of sentences, skipping anything before
+      // startAt (paragraph) / startSentenceAt (sentence-within-paragraph).
       this._queue = [];
       for (let p = 0; p < this._paragraphs.length; p++) {
         if (p < startAt) continue;
         const sents = splitSentences(this._paragraphs[p]);
         for (let s = 0; s < sents.length; s++) {
+          if (p === startAt && s < startSentenceAt) continue;
           this._queue.push({ paraIdx: p, sentIdx: s, text: sents[s] });
         }
       }
@@ -143,18 +149,30 @@
 
       // Ensure the model is loaded before synthesizing the first sentence.
       // This call blocks on a ~63 MB download on first use per voice.
+      // Emit voice-loading/voice-loaded around it so the UI can lock
+      // controls while the new model streams in.
+      const loadVoice = this._voiceKey;
+      const needsLoad = !this._loadedVoices.has(loadVoice);
+      if (needsLoad) this._emit("voice-loading", { voice: loadVoice });
       try {
         await this._call({ action: "ensure", voiceId: this._currentVoiceId() });
       } catch (err) {
+        if (needsLoad) this._emit("voice-loaded", { voice: loadVoice });
+        if (gen !== this._gen) return;
         this._emit("error", { message: String(err?.message || err) });
         return;
       }
+      if (needsLoad) {
+        this._loadedVoices.add(loadVoice);
+        this._emit("voice-loaded", { voice: loadVoice });
+      }
+      if (gen !== this._gen) return; // superseded by another speak()/stop()
 
       this._ensureAudioContext();
       this._emit("start");
       // Kick off synthesis + playback pump.
       this._nextBufferPromise = this._synthesizeAt(0);
-      await this._playLoop();
+      await this._playLoop(gen);
     }
 
     pause() {
@@ -194,9 +212,35 @@
       const next = voice === "male" ? "male" : "female";
       if (next === this._voiceKey) return;
       this._voiceKey = next;
-      // Warm the voice in the background. If it fails we'll surface the
-      // error the next time speak() runs.
-      this._call({ action: "ensure", voiceId: this._currentVoiceId() }).catch(() => {});
+
+      // If we're not actively playing, just warm the new voice for next time.
+      if (this._stopped || !this._paragraphs.length) {
+        const warmKey = this._voiceKey;
+        this._call({ action: "ensure", voiceId: this._currentVoiceId() })
+          .then((resp) => { if (resp?.ok) this._loadedVoices.add(warmKey); })
+          .catch(() => {});
+        return;
+      }
+
+      // Mid-playback: stop the current audio and the prefetched buffer
+      // (both were synthesized with the old voice) and restart from the
+      // exact sentence we were on with the new voice. speak() will call
+      // stop() for us, which cancels the current source and bumps _gen
+      // so the running _playLoop exits cleanly.
+      const paraIdx = this._currentSentence?.paraIdx ?? 0;
+      const sentIdx = this._currentSentence?.sentIdx ?? 0;
+      const wasPaused = this._paused;
+      this.speak(
+        this._paragraphs.slice(),
+        { voice: this._voiceKey, rate: this._rate },
+        paraIdx,
+        sentIdx,
+      ).catch((err) => this._emit("error", { message: String(err?.message || err) }));
+      if (wasPaused) {
+        // speak() clears _paused; re-suspend so switching voices while
+        // paused doesn't silently start playback.
+        queueMicrotask(() => this.pause());
+      }
     }
 
     jumpTo(paragraphIndex) {
@@ -251,18 +295,19 @@
       return buffer;
     }
 
-    async _playLoop() {
-      while (!this._stopped && this._cursor < this._queue.length) {
+    async _playLoop(gen) {
+      while (!this._stopped && gen === this._gen && this._cursor < this._queue.length) {
         const current = this._queue[this._cursor];
         let buffer;
         try {
           buffer = await this._nextBufferPromise;
         } catch (err) {
+          if (gen !== this._gen) return;
           this._emit("error", { message: String(err?.message || err) });
           this._stopped = true;
           return;
         }
-        if (this._stopped) return;
+        if (this._stopped || gen !== this._gen) return;
         if (!buffer) {
           this._cursor++;
           continue;
@@ -272,6 +317,7 @@
         const prefetchIdx = this._cursor + 1;
         this._nextBufferPromise = prefetchIdx < this._queue.length
           ? this._synthesizeAt(prefetchIdx).catch((err) => {
+              if (gen !== this._gen) return null;
               this._emit("error", { message: String(err?.message || err) });
               return null;
             })
@@ -284,7 +330,8 @@
           text: current.text,
         });
 
-        await this._playBuffer(buffer);
+        await this._playBuffer(buffer, gen);
+        if (gen !== this._gen) return;
 
         // Check paragraph boundary.
         const next = this._queue[this._cursor + 1];
@@ -293,24 +340,22 @@
         }
         this._cursor++;
       }
-      if (!this._stopped) {
+      if (!this._stopped && gen === this._gen) {
         this._emit("end");
       }
-      this._stopped = true;
+      if (gen === this._gen) this._stopped = true;
     }
 
-    _playBuffer(audioBuffer) {
+    _playBuffer(audioBuffer, gen) {
       return new Promise((resolve) => {
-        if (this._stopped) { resolve(); return; }
+        if (this._stopped || gen !== this._gen) { resolve(); return; }
         const src = this._audioCtx.createBufferSource();
         src.buffer = audioBuffer;
         src.playbackRate.value = this._rate;
         src.connect(this._audioCtx.destination);
         this._currentSource = src;
-        const gen = this._gen;
         src.onended = () => {
           if (this._currentSource === src) this._currentSource = null;
-          if (gen !== this._gen) { resolve(); return; }
           resolve();
         };
         try { src.start(); } catch (e) { resolve(); }

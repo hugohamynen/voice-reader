@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Kokoro Reader",
+  "name": "Voice Reader",
   "version": "0.2.0",
   "description": "Listen to any article in a warm neural voice. Local-first TTS with a thoughtfully designed floating player.",
   "minimum_chrome_version": "116",
@@ -11,7 +11,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Kokoro Reader",
+    "default_title": "Voice Reader",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
@@ -38,11 +38,10 @@
         "lib/readability.js",
         "tts/TtsBackend.js",
         "tts/WebSpeechBackend.js",
-        "tts/KokoroBackend.js",
+        "tts/NeuralBackend.js",
         "tts/PiperBackend.js",
         "content/extract-article.js",
         "content/highlight-paragraph.js",
-        "player/PillCollapsed.js",
         "player/ProgressViz.js",
         "player/TransportControls.js",
         "player/Player.js",
@@ -57,7 +56,7 @@
         "default": "Ctrl+Shift+K",
         "mac": "Command+Shift+K"
       },
-      "description": "Toggle Kokoro Reader on the current tab"
+      "description": "Toggle Voice Reader on the current tab"
     }
   },
   "content_security_policy": {
@@ -67,7 +66,7 @@
     {
       "resources": [
         "styles/grain.svg",
-        "tts/worker/kokoro-worker.js"
+        "tts/worker/neural-worker.js"
       ],
       "matches": ["<all_urls>"]
     }

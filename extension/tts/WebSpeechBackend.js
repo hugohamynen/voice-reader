@@ -1,8 +1,8 @@
 /**
  * WebSpeechBackend — iteration-1 TTS backend.
  *
- * TODO(iteration-2): Replace with KokoroBackend for neural quality.
- * The Kokoro path is scaffolded in KokoroBackend.js; this file is the
+ * TODO(iteration-2): Replace with NeuralBackend for neural quality.
+ * The neural path is scaffolded in NeuralBackend.js; this file is the
  * current default so that audio actually plays out of the box.
  *
  * We split paragraphs into sentences (by punctuation) so that pause/skip

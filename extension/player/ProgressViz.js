@@ -23,7 +23,6 @@
 (() => {
   if (self.KR_ProgressViz) return;
 
-  const PREVIEW_WORDS = 14;
   const HOVER_LEAVE_MS = 80;
 
   class ProgressViz {
@@ -46,10 +45,8 @@
       this.tooltip.dataset.krOpen = "false";
       this.tooltip.setAttribute("role", "tooltip");
       this.tooltip.innerHTML =
-        '<span class="kr-minimap-preview-label"></span>' +
-        '<span class="kr-minimap-preview-text"></span>';
+        '<span class="kr-minimap-preview-label"></span>';
       this._tooltipLabel = this.tooltip.querySelector(".kr-minimap-preview-label");
-      this._tooltipText = this.tooltip.querySelector(".kr-minimap-preview-text");
 
       this._ticks = [];
       this._paragraphs = [];
@@ -151,12 +148,8 @@
     _openPreview(idx, tickEl) {
       const para = this._paragraphs[idx];
       if (!para) return;
-      const words = (para.text || "").split(/\s+/).filter(Boolean);
-      const snippet = words.slice(0, PREVIEW_WORDS).join(" ");
-      const more = words.length > PREVIEW_WORDS ? "…" : "";
 
       this._tooltipLabel.textContent = `¶ ${idx + 1} · ${para.wordCount} words`;
-      this._tooltipText.textContent = snippet + more;
 
       // The tooltip is parented on `document.documentElement` and uses
       // `position: fixed` in viewport coordinates so it is *guaranteed*

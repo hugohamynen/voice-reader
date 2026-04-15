@@ -1,138 +1,133 @@
-# Kokoro Reader
+# Voice Reader
 
-A Chrome extension that turns any article into an audiobook with a warm neural voice, a
-paragraph-by-paragraph player, and a live reading glow on the host page.
+A Chrome extension that turns any article into an audiobook. Select text, press a shortcut, and a floating player slides in — paragraph by paragraph, with the current sentence highlighted on the page.
 
-Iteration 1 is a full end-to-end build: content extraction, floating player, transport
-controls, keyboard shortcut, and settings popup. The TTS backend is swappable; it ships
-on the Web Speech API for now, with the Kokoro neural pipeline scaffolded for the next
-iteration.
+---
 
-## Install (unpacked)
+## Install (no coding required)
 
-1. `open -a "Google Chrome"` and visit `chrome://extensions`
-2. Toggle **Developer mode** on (top right).
-3. Click **Load unpacked**.
-4. Select the `extension/` folder in this repo.
-5. Pin the "Kokoro Reader" action so you can see the icon.
+These steps take about two minutes. You do not need to be technical.
 
-Optional: open `chrome://extensions/shortcuts` and confirm the default binding
-(`Cmd+Shift+K` on macOS, `Ctrl+Shift+K` elsewhere).
+### Step 1 — Download the code
 
-## How to use
+1. Click the green **Code** button at the top of this page.
+2. Click **Download ZIP**.
+3. Unzip the downloaded file. You will get a folder called `reader2-main` (or similar).
 
-On any article page:
+### Step 2 — Open Chrome Extensions
 
-- Press the shortcut (`Cmd/Ctrl+Shift+K`) or click the toolbar icon.
-- The floating player slides in from the bottom-right. Reading starts automatically.
-- The current paragraph gets an amber reading glow on the page.
-- The left edge of the player is a vertical paragraph mini-map: each tick is a
-  paragraph sized by its word count. Click a tick to jump there. The current tick
-  glows and stretches outward.
+1. Open **Google Chrome**.
+2. In the address bar, type `chrome://extensions` and press **Enter**.
+3. In the top-right corner of that page, toggle **Developer mode** on. A few extra buttons will appear.
 
-### Keyboard
+### Step 3 — Load the extension
 
-| Action                | Key                          |
-| --------------------- | ---------------------------- |
-| Toggle the player     | `Cmd/Ctrl+Shift+K`           |
-| Play / pause          | `Space`                      |
-| Next paragraph        | `Shift+N`                    |
-| Previous paragraph    | `Shift+P`                    |
-| Close the player      | `Esc`                        |
-| Mini-map scrub        | Arrow keys / `Home` / `End`  |
+1. Click **Load unpacked** (top-left area).
+2. In the file picker that opens, navigate into the folder you unzipped, then select the **`extension`** folder inside it (not the outer folder — the inner one named `extension`).
+3. Click **Select** (or **Open**).
 
-Every control is reachable with `Tab` and shows a visible focus ring.
-`prefers-reduced-motion` is honored — animations collapse to 1ms, breathing
-indicator and waveform freeze.
+The "Voice Reader" card will appear in your extensions list. Done.
 
-### Settings
+### Step 4 — Pin it (optional but handy)
 
-Click the toolbar icon to open the popup. You can set the default voice
-(Bella / Michael), default speed, and jump to Chrome's shortcut editor.
+1. Click the puzzle-piece icon in Chrome's toolbar (top right).
+2. Find **Voice Reader** in the list and click the pin icon next to it.
+3. A small icon will appear in your toolbar permanently.
 
-## Three test articles
+### Step 5 — Set your keyboard shortcut (optional)
 
-These three are used as the evaluator smoke-test set:
+The default shortcut is **⌘ Cmd + Shift + K** on Mac and **Ctrl + Shift + K** on Windows/Linux.
 
-1. **Substack post** — https://guzey.com/how-to-read/ (long-form essay, lots of
-   chrome: newsletter CTAs, footer, author byline).
-2. **Wikipedia article** — https://en.wikipedia.org/wiki/Fermi_paradox (dense
-   infobox + references + nav; Readability should isolate `.mw-parser-output`).
-3. **arXiv abstract** — https://arxiv.org/abs/1706.03762 (short page, heavy
-   sidebar nav, precise paragraph structure for "Attention Is All You Need").
+To change it:
+1. Go to `chrome://extensions/shortcuts` in Chrome.
+2. Find **Voice Reader → Toggle Voice Reader**.
+3. Click the field and press your preferred key combination.
 
-## Status
+---
 
-**Working in iteration 1**
+## How to use it
 
-- Manifest V3 with a non-persistent service worker.
-- Content extraction via a hand-rolled Readability-style scorer that understands
-  Substack, Wikipedia, arXiv, Medium, and generic `<article>`/`<main>` shapes.
-- Floating player: glass + grain, phosphor inner light, serif reading preview,
-  breathing play indicator, animated pill waveform on collapse.
-- Paragraph mini-map doubles as progress and scrubber. Heights track word count
-  so the player carries the shape of the article.
-- Per-word teleprompter highlight in the serif preview using `onboundary`.
-- Ambient amber glow on the live paragraph in the host DOM (no layout shift,
-  no `<mark>` yellow).
-- Full transport: play/pause, skip ±1 paragraph, speed cycle, voice toggle,
-  collapse-to-pill, close. All keyboard accessible.
-- Settings popup with the same visual vocabulary as the player.
-- Theme tokens via OKLCH, light variant wired but dark is the default.
-- `prefers-reduced-motion` collapses animations.
+1. Go to any article, blog post, or web page with text.
+2. **Select some text** (highlight it with your mouse), or just open the page — the reader will find the article automatically.
+3. Press **⌘ Shift K** (Mac) or **Ctrl Shift K** (Windows/Linux), or click the toolbar icon.
+4. A floating player appears in the bottom-right corner. Reading starts automatically.
+5. The current paragraph is highlighted on the page as it is read.
 
-**Deferred to iteration 2**
+### Controls
 
-- **Kokoro-82M neural voice.** The `KokoroBackend` + worker files are scaffolded
-  and the `TtsBackend` interface is stable, but onnxruntime-web + the 82MB model
-  download flow with user consent is not wired. Iteration 1 uses the OS speech
-  engine via Web Speech API so audio works immediately. See
-  `extension/tts/KokoroBackend.js` and `extension/tts/worker/kokoro-worker.js`
-  for the planned shape.
-- **Drag-to-reposition the player.** The position is fixed at bottom-right for now.
-- **Host-aware light theme switching.** Tokens exist, only dark is used.
+| What you want to do       | How                          |
+|---------------------------|------------------------------|
+| Play / pause              | Click the play button, or press `Space` |
+| Skip to next paragraph    | Click `›` button, or press `Shift + N`  |
+| Go back a paragraph       | Click `‹` button, or press `Shift + P`  |
+| Close the player          | Click `✕`, or press `Esc`    |
+| Change voice or speed     | Inside the player, use the Voice and Speed selectors |
+| Open the player again     | Press the shortcut again     |
 
-## File layout
+### The mini-map
+
+On the left edge of the player is a small vertical bar. Each tick represents one paragraph — taller ticks mean longer paragraphs. The glowing tick is where you are now. You can **click any tick to jump** to that paragraph.
+
+---
+
+## Frequently asked questions
+
+**Does this send my text anywhere?**
+No. Everything runs entirely on your device. No data leaves your browser.
+
+**It says "⌘ Shift K" but nothing happens.**
+Another extension or macOS might be using that shortcut. Go to `chrome://extensions/shortcuts` and pick a different key combination.
+
+**The player appeared but there is no audio.**
+Make sure Chrome has permission to play audio (it usually does by default). Also check your system volume. If you are on a page where Chrome blocks audio autoplay, click anywhere on the page first, then try the shortcut again.
+
+**I want to remove the extension.**
+Go to `chrome://extensions`, find Voice Reader, and click **Remove**.
+
+---
+
+## What's inside
 
 ```
 extension/
-├── manifest.json
-├── background/service-worker.js        # MV3 background, keyboard + action handlers
-├── content/
-│   ├── content-script.js               # Per-tab entry, mounts the Player
-│   ├── extract-article.js              # Thin wrapper around Readability
-│   └── highlight-paragraph.js          # On-page paragraph glow
-├── player/
-│   ├── Player.js                       # Shell: state, layout, TTS wiring
-│   ├── player.css                      # Glass / grain / motion
-│   ├── TransportControls.js            # Play / skip / speed / voice / close
-│   ├── ProgressViz.js                  # Paragraph mini-map (scrubber)
-│   └── PillCollapsed.js                # Collapsed "now playing" pill
-├── tts/
-│   ├── TtsBackend.js                   # Swappable backend interface
-│   ├── WebSpeechBackend.js             # Iteration 1 default
-│   ├── KokoroBackend.js                # Iteration 2 scaffold
-│   └── worker/kokoro-worker.js         # Planned onnxruntime-web worker
-├── popup/
-│   ├── popup.html
-│   ├── popup.css
-│   └── popup.js
-├── styles/
-│   ├── tokens.css                      # OKLCH palette, type, motion tokens
-│   └── grain.svg                       # Inline feTurbulence noise
-├── lib/readability.js                  # Hand-rolled article scorer
-└── icons/                              # 16/32/48/128 PNG + source SVG
+├── manifest.json                       # Extension configuration
+├── background/service-worker.js        # Handles the keyboard shortcut
+├── content/                            # Runs on every web page
+│   ├── content-script.js               # Mounts the player
+│   ├── extract-article.js              # Finds the article text
+│   └── highlight-paragraph.js          # Adds the reading glow
+├── player/                             # The floating player UI
+│   ├── Player.js
+│   ├── TransportControls.js
+│   ├── ProgressViz.js                  # The paragraph mini-map
+│   └── player.css
+├── tts/                                # Text-to-speech backends
+│   ├── TtsBackend.js                   # Shared interface
+│   ├── WebSpeechBackend.js             # Uses your OS voice engine
+│   └── NeuralBackend.js                # Neural voices (coming soon)
+├── popup/                              # The toolbar popup
+└── styles/tokens.css                   # Design tokens
 ```
 
-## Design intent
+---
 
-- **Glass + grain + phosphor.** Dark graphite surface with a soft green inner
-  highlight and amber reading glow. No gradient from `#667eea` to `#764ba2`.
-- **Typography with character.** Serif (Source Serif 4 / Charter) for the
-  currently-reading preview, precise sans (Inter / SF Pro) for controls, mono
-  (JetBrains Mono) for labels and counters.
-- **The mini-map is the interaction.** It's the progress bar, the scrubber, and a
-  glanceable shape-of-this-article all at once.
-- **Motion is weight, not decoration.** Buttons scale down on press, the active
-  tick stretches and glows, the play dot breathes while playing. No gratuitous
-  bounce.
+## Status
+
+**Working now**
+- Article extraction that understands Substack, Wikipedia, arXiv, Medium, and most standard pages
+- Paragraph-by-paragraph reading with per-word highlight
+- Floating glass player with mini-map scrubber
+- Voice and speed controls (inside the player overlay)
+- Full keyboard navigation
+- All processing stays on your device
+
+**Coming next**
+- Neural voices (warm, human-sounding, still fully offline)
+- Light theme
+- Drag-to-reposition the player
+
+---
+
+## License
+
+MIT

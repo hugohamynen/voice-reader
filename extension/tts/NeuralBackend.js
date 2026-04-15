@@ -1,14 +1,13 @@
 /**
- * KokoroBackend — scaffold for iteration 2.
+ * NeuralBackend — scaffold for iteration 2.
  *
  * Design:
- *   - Spawn a Web Worker at tts/worker/kokoro-worker.js
- *   - Worker loads onnxruntime-web (WASM + SIMD) and the Kokoro-82M ONNX
- *     from `onnx-community/Kokoro-82M-v1.0-ONNX` (Hugging Face).
- *   - Voice packs `am_michael` (male) / `af_bella` (female) are downloaded
- *     alongside the model on first use. User consent is required because
- *     the weights are ~80MB — we surface a "Download voice (82MB)" state
- *     in the player.
+ *   - Spawn a Web Worker at tts/worker/neural-worker.js
+ *   - Worker loads onnxruntime-web (WASM + SIMD) and a neural TTS ONNX
+ *     model from a Hugging Face mirror.
+ *   - Voice packs (male / female) are downloaded alongside the model on
+ *     first use. User consent is required because the weights are ~80MB —
+ *     we surface a "Download voice (82MB)" state in the player.
  *   - Worker emits PCM buffers as they are generated, sentence by sentence.
  *     The main thread decodes them through an AudioContext so playback
  *     can begin on sentence 1 while sentence 2 is still synthesizing.
@@ -25,22 +24,22 @@
  */
 
 (() => {
-  if (self.KR_KokoroBackend) return;
+  if (self.KR_NeuralBackend) return;
   const TtsBackend = self.KR_TtsBackend;
 
-  class KokoroBackend extends TtsBackend {
+  class NeuralBackend extends TtsBackend {
     constructor() {
       super();
       this._ready = false;
     }
 
-    get name() { return "kokoro"; }
+    get name() { return "neural"; }
 
     async init() {
       // Intentionally not ready in iteration 1.
       // Check if the model has been pre-downloaded into chrome.storage.local
       // in a future iteration; for now, throw to signal fallback.
-      throw new Error("KokoroBackend not yet wired; using Web Speech fallback for iteration 1");
+      throw new Error("NeuralBackend not yet wired; using Web Speech fallback for iteration 1");
     }
 
     async speak() { throw new Error("not ready"); }
@@ -52,5 +51,5 @@
     jumpTo()      {}
   }
 
-  self.KR_KokoroBackend = KokoroBackend;
+  self.KR_NeuralBackend = NeuralBackend;
 })();

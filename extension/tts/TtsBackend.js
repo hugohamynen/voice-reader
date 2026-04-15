@@ -2,8 +2,8 @@
  * TtsBackend — the swappable TTS interface.
  *
  * Iteration 1 ships with WebSpeechBackend as the active implementation.
- * Iteration 2 will swap in KokoroBackend (onnxruntime-web + Kokoro-82M ONNX
- * in a Web Worker). Both must implement this shape so the Player code does
+ * Iteration 2 will swap in NeuralBackend (onnxruntime-web + a neural TTS ONNX
+ * model in a Web Worker). Both must implement this shape so the Player code does
  * not need to change.
  *
  * Events emitted (via `.on(event, cb)`):
@@ -67,7 +67,7 @@
       const set = this._listeners.get(event);
       if (!set) return;
       for (const cb of set) {
-        try { cb(payload); } catch (err) { console.warn("[Kokoro] listener error", err); }
+        try { cb(payload); } catch (err) { console.warn("[VoiceReader] listener error", err); }
       }
     }
   }

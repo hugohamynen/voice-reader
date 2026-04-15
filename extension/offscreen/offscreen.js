@@ -66,7 +66,7 @@
           sendResponse({ ok: false, error: `unknown action: ${msg.action}` });
         }
       } catch (err) {
-        console.warn("[Kokoro offscreen] action failed", msg.action, err);
+        console.warn("[VoiceReader offscreen] action failed", msg.action, err);
         sendResponse({ ok: false, error: String(err?.message || err) });
       }
     })();
@@ -253,7 +253,7 @@
     try {
       await idbPut(url, blob);
     } catch (e) {
-      console.warn("[Kokoro offscreen] cache write failed", e);
+      console.warn("[VoiceReader offscreen] cache write failed", e);
     }
     return blob;
   }

@@ -8,7 +8,7 @@
  *      Content scripts send { target: "kr-sw-tts", action, ... } and we
  *      proxy to { target: "kr-offscreen", ... }, returning the reply.
  *   3. Relay progress events from offscreen → content scripts so the
- *      pill can show a "downloading voice…" state on first use.
+ *      player can show a "downloading voice…" state on first use.
  */
 
 const OFFSCREEN_PATH = "offscreen/offscreen.html";
@@ -16,11 +16,10 @@ const CONTENT_SCRIPT_FILES = [
   "lib/readability.js",
   "tts/TtsBackend.js",
   "tts/WebSpeechBackend.js",
-  "tts/KokoroBackend.js",
+  "tts/NeuralBackend.js",
   "tts/PiperBackend.js",
   "content/extract-article.js",
   "content/highlight-paragraph.js",
-  "player/PillCollapsed.js",
   "player/ProgressViz.js",
   "player/TransportControls.js",
   "player/Player.js",
@@ -56,7 +55,7 @@ async function toggleInTab(tabId) {
       });
       await chrome.tabs.sendMessage(tabId, { type: "kr:toggle" });
     } catch (injectErr) {
-      console.warn("[Kokoro] could not toggle on tab", tabId, injectErr);
+      console.warn("[VoiceReader] could not toggle on tab", tabId, injectErr);
     }
   }
 }
