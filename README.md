@@ -2,6 +2,8 @@
 
 A Chrome extension that turns any article into an audiobook. Select text, press a shortcut, and a floating player slides in — paragraph by paragraph, with the current sentence highlighted on the page.
 
+![Voice Reader demo](demo-video/demo.gif)
+
 ---
 
 ## Install (no coding required)
