@@ -73,15 +73,69 @@
   }
 
   async function pickBackend() {
+    // Prefer the bundled Piper neural voice. Fall back to the OS's
+    // Web Speech voice if the offscreen pipeline can't be reached —
+    // that keeps the extension usable on pages / browsers where the
+    // offscreen doc fails to initialise.
     try {
-      const k = new self.KR_KokoroBackend();
-      await k.init();
-      return k;
+      const p = new self.KR_PiperBackend();
+      await p.init();
+      wireVoiceProgressToasts(p);
+      return p;
     } catch (err) {
+      console.warn("[Kokoro] Piper unavailable, falling back to Web Speech", err);
       const w = new self.KR_WebSpeechBackend();
       await w.init();
       return w;
     }
+  }
+
+  /**
+   * First-time voice downloads are ~63 MB — noticeable on slow networks.
+   * Surface a single updating toast so the pill isn't silent for 5-10s.
+   */
+  function wireVoiceProgressToasts(backend) {
+    let toastEl = null;
+    let lastPct = -1;
+    backend.on("progress", ({ loaded, total }) => {
+      if (!total) return;
+      const pct = Math.min(99, Math.floor((loaded / total) * 100));
+      if (pct === lastPct) return;
+      lastPct = pct;
+      if (!toastEl) toastEl = showPersistentToast(`Loading voice… ${pct}%`);
+      else toastEl.textContent = `Loading voice… ${pct}%`;
+      if (loaded >= total && toastEl) {
+        const node = toastEl;
+        toastEl = null;
+        node.textContent = "Voice ready";
+        setTimeout(() => { node.style.opacity = "0"; setTimeout(() => node.remove(), 260); }, 900);
+      }
+    });
+    backend.on("error", ({ message }) => {
+      if (toastEl) { toastEl.remove(); toastEl = null; }
+      showToast(`Kokoro Reader: ${message}`);
+    });
+  }
+
+  function showPersistentToast(message) {
+    const t = document.createElement("div");
+    t.textContent = message;
+    Object.assign(t.style, {
+      position: "fixed",
+      right: "24px",
+      bottom: "24px",
+      zIndex: "2147483647",
+      padding: "12px 16px",
+      borderRadius: "12px",
+      background: "oklch(18% 0.015 265 / 0.85)",
+      color: "oklch(96% 0.01 260)",
+      font: "13px/1.3 'Inter', system-ui, sans-serif",
+      backdropFilter: "blur(24px) saturate(160%)",
+      boxShadow: "0 18px 36px -18px rgba(0,0,0,0.5)",
+      transition: "opacity 0.24s cubic-bezier(0.16,1,0.3,1)",
+    });
+    document.documentElement.appendChild(t);
+    return t;
   }
 
   /** @returns {Promise<{ voice: "male"|"female", rate: number }>} */
