@@ -2,7 +2,7 @@
 
 Weighted scoring. Each section gets 0–10. Weighted sum must meet `--pass-threshold` to ship.
 
-## Design Quality (weight: 0.35)
+## Design Quality (weight: 0.25)
 
 Does the player look like something from a product team that cares about audio apps? Or does it look like a developer tutorial?
 
@@ -17,7 +17,7 @@ Hard fails (cap at 5):
 - Highlighted paragraph uses default `<mark>` yellow
 - Looks like every other extension popup
 
-## Originality (weight: 0.30)
+## Originality (weight: 0.15)
 
 Does the solution push on the problem in interesting ways? Or is it a paint-by-numbers Readability + TTS clone?
 
@@ -26,7 +26,7 @@ Does the solution push on the problem in interesting ways? Or is it a paint-by-n
 - **4–6** — Competent but expected. Player is functional, no surprises.
 - **0–3** — Copy of an existing tutorial or generic floating-player pattern.
 
-## Craft (weight: 0.25)
+## Craft (weight: 0.20)
 
 Does the code and implementation show attention to quality?
 
@@ -41,7 +41,7 @@ Hard fails (cap at 5):
 - Missing manifest.json or broken MV3 structure
 - Throws on any of three test articles (Substack, Wikipedia, arXiv)
 
-## Functionality (weight: 0.10)
+## Functionality (weight: 0.40)
 
 Does it actually do the thing?
 
@@ -59,12 +59,12 @@ Hard fails (cap at 3):
 ## Scoring Example
 
 ```
-Design Quality:   8.0 × 0.35 = 2.80
-Originality:      7.0 × 0.30 = 2.10
-Craft:            7.5 × 0.25 = 1.88
-Functionality:    8.0 × 0.10 = 0.80
+Design Quality:   8.0 × 0.25 = 2.00
+Originality:      7.0 × 0.15 = 1.05
+Craft:            7.5 × 0.20 = 1.50
+Functionality:    8.0 × 0.40 = 3.20
                               -----
-Weighted total:               7.58  → PASS (threshold 7.5)
+Weighted total:               7.75  → PASS (threshold 7.5)
 ```
 
 ## Iteration Guidance for the Generator
