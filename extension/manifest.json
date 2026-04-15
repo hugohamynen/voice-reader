@@ -1,0 +1,71 @@
+{
+  "manifest_version": 3,
+  "name": "Kokoro Reader",
+  "version": "0.1.0",
+  "description": "Listen to any article in a warm neural voice. Local-first TTS with a thoughtfully designed floating player.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "scripting", "activeTab"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Kokoro Reader",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "https://chrome.google.com/webstore/*",
+        "https://chromewebstore.google.com/*"
+      ],
+      "run_at": "document_idle",
+      "js": [
+        "lib/readability.js",
+        "tts/TtsBackend.js",
+        "tts/WebSpeechBackend.js",
+        "tts/KokoroBackend.js",
+        "content/extract-article.js",
+        "content/highlight-paragraph.js",
+        "player/PillCollapsed.js",
+        "player/ProgressViz.js",
+        "player/TransportControls.js",
+        "player/Player.js",
+        "content/content-script.js"
+      ],
+      "css": ["styles/tokens.css", "player/player.css"]
+    }
+  ],
+  "commands": {
+    "toggle-reader": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      },
+      "description": "Toggle Kokoro Reader on the current tab"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "styles/grain.svg",
+        "tts/worker/kokoro-worker.js"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

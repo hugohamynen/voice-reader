@@ -1,0 +1,106 @@
+/*
+ * Kokoro Reader — design tokens
+ * Opinionated palette. Warm graphite surface, phosphor accent, a dash of amber
+ * for the "now reading" glow. Values use oklch for perceptual consistency.
+ */
+
+:root,
+.kr-root,
+.kp-root {
+  /* Palette — dark default */
+  --kr-surface: oklch(18% 0.015 265 / 0.68);
+  --kr-surface-deep: oklch(12% 0.018 270 / 0.82);
+  --kr-surface-raised: oklch(22% 0.018 265 / 0.82);
+  --kr-surface-edge: oklch(96% 0.02 260 / 0.08);
+
+  --kr-text: oklch(96% 0.01 260);
+  --kr-text-muted: oklch(72% 0.015 260);
+  --kr-text-dim: oklch(52% 0.015 260);
+
+  /* Accents — phosphor green + amber reading glow */
+  --kr-accent: oklch(82% 0.16 160);      /* phosphor */
+  --kr-accent-soft: oklch(82% 0.16 160 / 0.15);
+  --kr-glow: oklch(86% 0.14 85);         /* amber reading highlight */
+  --kr-glow-soft: oklch(86% 0.14 85 / 0.14);
+  --kr-danger: oklch(72% 0.19 25);
+
+  /* Typography — system sans + a serif for the reading preview */
+  --kr-font-sans: "Inter", "SF Pro Text", "Helvetica Neue", system-ui, -apple-system, sans-serif;
+  --kr-font-serif: "Source Serif 4", "Iowan Old Style", "Charter", "Georgia", "Times New Roman", serif;
+  --kr-font-mono: "JetBrains Mono", "SF Mono", "Menlo", ui-monospace, monospace;
+
+  --kr-text-xs: 11px;
+  --kr-text-sm: 12.5px;
+  --kr-text-md: 14px;
+  --kr-text-lg: 16px;
+  --kr-text-preview: clamp(14px, 0.88vw + 10px, 17px);
+
+  /* Spacing */
+  --kr-gap-1: 4px;
+  --kr-gap-2: 8px;
+  --kr-gap-3: 12px;
+  --kr-gap-4: 16px;
+  --kr-gap-5: 22px;
+  --kr-gap-6: 32px;
+
+  /* Shape + depth */
+  --kr-radius-pill: 999px;
+  --kr-radius-player: 18px;
+  --kr-radius-inner: 12px;
+  --kr-radius-chip: 8px;
+
+  --kr-blur: 28px;
+  --kr-ring-width: 1px;
+
+  /* Shadows — layered, soft-then-sharp */
+  --kr-shadow-lift:
+    0 1px 0 oklch(100% 0 0 / 0.04) inset,
+    0 0 0 1px oklch(100% 0 0 / 0.05) inset,
+    0 24px 44px -18px oklch(0% 0 0 / 0.6),
+    0 6px 14px -8px oklch(0% 0 0 / 0.45);
+
+  --kr-shadow-pill:
+    0 0 0 1px oklch(100% 0 0 / 0.06) inset,
+    0 10px 28px -12px oklch(0% 0 0 / 0.5);
+
+  /* Motion */
+  --kr-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --kr-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --kr-ease-soft: cubic-bezier(0.32, 0.72, 0.18, 1.02);
+  --kr-dur-fast: 140ms;
+  --kr-dur-mid: 260ms;
+  --kr-dur-slow: 520ms;
+
+  /* Grain */
+  --kr-grain-opacity: 0.06;
+}
+
+/* Light variant — triggered by data attr, intentional not automatic */
+:root[data-kr-theme="light"],
+.kr-root[data-kr-theme="light"] {
+  --kr-surface: oklch(98% 0.005 260 / 0.72);
+  --kr-surface-deep: oklch(100% 0 0 / 0.82);
+  --kr-surface-raised: oklch(96% 0.008 260 / 0.85);
+  --kr-surface-edge: oklch(18% 0.02 265 / 0.1);
+
+  --kr-text: oklch(22% 0.015 265);
+  --kr-text-muted: oklch(42% 0.015 265);
+  --kr-text-dim: oklch(60% 0.012 265);
+
+  --kr-accent: oklch(55% 0.16 170);
+  --kr-accent-soft: oklch(55% 0.16 170 / 0.18);
+  --kr-glow: oklch(62% 0.16 70);
+  --kr-glow-soft: oklch(62% 0.16 70 / 0.18);
+
+  --kr-shadow-lift:
+    0 1px 0 oklch(100% 0 0 / 0.7) inset,
+    0 0 0 1px oklch(18% 0.02 265 / 0.08) inset,
+    0 18px 36px -18px oklch(0% 0 0 / 0.25),
+    0 4px 10px -6px oklch(0% 0 0 / 0.15);
+
+  --kr-shadow-pill:
+    0 0 0 1px oklch(18% 0.02 265 / 0.08) inset,
+    0 8px 22px -12px oklch(0% 0 0 / 0.2);
+
+  --kr-grain-opacity: 0.045;
+}

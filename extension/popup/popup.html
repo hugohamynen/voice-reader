@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kokoro Reader</title>
+  <link rel="stylesheet" href="../styles/tokens.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="kp-root">
+    <header class="kp-header">
+      <div class="kp-mark" aria-hidden="true">
+        <span class="kp-mark-ring"></span>
+        <span class="kp-mark-dot"></span>
+      </div>
+      <div>
+        <p class="kp-eyebrow">Kokoro Reader</p>
+        <h1 class="kp-title">Listen to what you read.</h1>
+      </div>
+    </header>
+
+    <section class="kp-row" aria-labelledby="kp-voice">
+      <p id="kp-voice" class="kp-label">Voice</p>
+      <div class="kp-segmented" role="radiogroup" aria-label="Default voice">
+        <button type="button" data-value="female" class="kp-seg" role="radio">Bella</button>
+        <button type="button" data-value="male" class="kp-seg" role="radio">Michael</button>
+      </div>
+    </section>
+
+    <section class="kp-row" aria-labelledby="kp-speed">
+      <p id="kp-speed" class="kp-label">Speed</p>
+      <div class="kp-segmented" role="radiogroup" aria-label="Default speed">
+        <button type="button" data-value="0.75" class="kp-seg" role="radio">0.75×</button>
+        <button type="button" data-value="1" class="kp-seg" role="radio">1×</button>
+        <button type="button" data-value="1.25" class="kp-seg" role="radio">1.25×</button>
+        <button type="button" data-value="1.5" class="kp-seg" role="radio">1.5×</button>
+        <button type="button" data-value="1.75" class="kp-seg" role="radio">1.75×</button>
+        <button type="button" data-value="2" class="kp-seg" role="radio">2×</button>
+      </div>
+    </section>
+
+    <section class="kp-shortcut">
+      <p class="kp-label">Shortcut</p>
+      <kbd class="kp-kbd" id="kp-kbd-keys">⌘⇧K</kbd>
+      <p class="kp-hint">
+        Customize at
+        <a href="#" id="kp-shortcut-link">chrome://extensions/shortcuts</a>
+      </p>
+    </section>
+
+    <section class="kp-backend">
+      <p class="kp-label">Voice engine</p>
+      <p class="kp-backend-name" id="kp-backend-name">Web Speech · system</p>
+      <p class="kp-backend-note">
+        Kokoro neural voices will ship in the next release. This build uses your OS speech engine so audio works out of the box.
+      </p>
+    </section>
+
+    <footer class="kp-footer">
+      <span class="kp-footer-dot"></span>
+      <span>All inference stays on this device.</span>
+    </footer>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
